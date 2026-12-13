@@ -229,6 +229,44 @@ if (-not ($pj.dependencies.PSObject.Properties.Name -contains 'dsh-connector')) 
 }
 [IO.File]::WriteAllText($PJ, ($pj | ConvertTo-Json -Depth 12), $UTF8NOBOM)
 
+# ---- 关键一步：在 node_modules 里建立指向插件目录的链接 ----
+# DSH 启动时按 profile 的 bundles 列表去找 node_modules\<包名>，
+# 只改 package.json 而不建链接的话，包根本找不到，插件会被静默跳过（左侧栏什么都不显示）。
+$nm = Join-Path $PROF 'node_modules'
+if (-not (Test-Path $nm)) { New-Item -ItemType Directory -Force -Path $nm | Out-Null }
+$linkPath = Join-Path $nm 'dsh-connector'
+$recreate = $false
+if (Test-Path $linkPath) {
+  try {
+    $it = Get-Item $linkPath -Force
+    $realTarget = ''
+    if ($it.LinkType -and $it.Target) { $realTarget = [string]($it.Target | Select-Object -First 1) }
+    if ($realTarget -and ((Resolve-Path (Join-Path $linkPath 'package.json') -ErrorAction SilentlyContinue) -ne $null)) {
+      Say "  node_modules 链接已存在且有效" 'Green'
+    } else {
+      $recreate = $true
+    }
+  } catch { $recreate = $true }
+} else {
+  $recreate = $true
+}
+if ($recreate) {
+  try { if (Test-Path $linkPath) { Remove-Item $linkPath -Recurse -Force -ErrorAction SilentlyContinue } } catch {}
+  try {
+    # Junction 不需要管理员权限，比 SymbolicLink 稳
+    New-Item -ItemType Junction -Path $linkPath -Target $PLUGIN_DST -ErrorAction Stop | Out-Null
+    Say ("  已创建链接: node_modules\dsh-connector -> " + $PLUGIN_DST) 'Green'
+  } catch {
+    Say ("  [失败] 无法创建 node_modules 链接：" + $_.Exception.Message) 'Red'
+    Say "         （插件不会显示，App 仍可正常启动）" 'Red'
+  }
+}
+if (Test-Path (Join-Path $linkPath 'package.json')) {
+  Say "  链接校验通过（package.json 可读）" 'Green'
+} else {
+  Say "  [警告] 链接校验不通过 —— 插件可能不会出现在左侧栏" 'Red'
+}
+
 # JSON 自检（与 DSH 同标准）
 $CheckJson = Join-Path $PLUGIN_DST 'check-json.mjs'
 if (Test-Path $CheckJson) {

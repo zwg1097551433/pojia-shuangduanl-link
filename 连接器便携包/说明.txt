@@ -170,6 +170,21 @@
         如果你看到多个，就要留意它选了哪个。
 
 
+★★★ 问题 2.5：装完了，但左侧栏看不到「连接器」
+
+  症状：安装脚本显示"安装完成"，重启 DeepSeek 后左侧栏没有「连接器」入口。
+
+  原因：插件的 node_modules 链接没建上（旧版安装脚本的 bug）。
+        DSH 启动时按 bundles 列表去找 node_modules 里的包，
+        只改了配置文件但没建链接 → 包找不到 → 插件被静默跳过。
+
+  解决：双击「修复插件链接.bat」，它会补上链接并问你要不要重启 DeepSeek。
+
+  如果还是不行，检查这两个文件是否存在：
+        C:\Users\你的用户名\.dsh\connector-plugin\package.json
+        C:\Users\你的用户名\.dsh\profiles\desktop\node_modules\dsh-connector\package.json
+        都不存在 → 说明插件压根没装上，重新运行「安装.bat」
+
 ★★ 问题 3：DeepSeek 升级后失效
 
   症状：界面看着正常，但手机连不上。
